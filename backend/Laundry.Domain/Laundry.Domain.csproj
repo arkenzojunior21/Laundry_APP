@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>Laundry.Domain</AssemblyName>
+    <RootNamespace>Laundry.Domain</RootNamespace>
+    <NoWarn>$(NoWarn);SA1633;SA1600;SA1602;SA1413;SA1200;SA1000;SA1101;SA1503;SA1407;SA1516;SA1201;SA1202;SA1513;SA1502;SA1116;SA1501;SA1108;SA1128;S3236;S3604;S6602</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Ardalis.GuardClauses" Version="4.5.0" />
+    <PackageReference Include="MediatR" Version="12.4.0" />
+  </ItemGroup>
+
+</Project>

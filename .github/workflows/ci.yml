@@ -1,0 +1,193 @@
+name: CI - Build, Test & Lint
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+env:
+  DOTNET_VERSION: '8.0.x'
+  NODE_VERSION: '20.x'
+  PNPM_VERSION: '9.x'
+
+jobs:
+  # -------------------------------------------
+  # BACKEND CI
+  # -------------------------------------------
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./backend
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+          cache: true
+
+      - name: Restore dependencies
+        run: dotnet restore Laundry.sln
+
+      - name: Build solution
+        run: dotnet build Laundry.sln --no-restore --configuration Release
+
+      - name: Run unit tests
+        run: dotnet test Laundry.sln --no-build --configuration Release --collect:"XPlat Code Coverage" --results-directory TestResults
+
+      - name: Upload coverage
+        uses: codecov/codecov-action@v4
+        with:
+          files: ./backend/**/TestResults/**/coverage.cobertura.xml
+          fail_ci_if_error: false
+
+      - name: Build API Docker image (verify)
+        run: |
+          cd Laundry.Api
+          docker build -t laundry-api:test .
+
+  # -------------------------------------------
+  # FRONTEND WEB CI
+  # -------------------------------------------
+  frontend-web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./frontend/web
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'pnpm'
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Type check
+        run: pnpm type-check
+
+      - name: Run tests
+        run: pnpm test --if-present
+
+      - name: Build production
+        run: pnpm build
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-build
+          path: |
+            frontend/web/.next
+            frontend/web/public
+          retention-days: 1
+
+  # -------------------------------------------
+  # FRONTEND DESKTOP CI
+  # -------------------------------------------
+  frontend-desktop:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: ./frontend/desktop
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+          cache: true
+
+      - name: Restore dependencies
+        run: dotnet restore Laundry.Desktop.sln
+
+      - name: Build solution
+        run: dotnet build Laundry.Desktop.sln --no-restore --configuration Release
+
+      - name: Run unit tests
+        run: dotnet test Laundry.Desktop.sln --no-build --configuration Release
+
+      - name: Publish WPF app
+        run: dotnet publish Laundry.Desktop/Laundry.Desktop.csproj --configuration Release --self-contained true -r win-x64 -p:PublishSingleFile=true -o ./publish
+
+      - name: Upload desktop artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-build
+          path: frontend/desktop/Laundry.Desktop/publish/
+          retention-days: 7
+
+  # -------------------------------------------
+  # SECURITY SCAN
+  # -------------------------------------------
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+
+      - name: Upload Trivy results to GitHub Security
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: 'trivy-results.sarif'
+
+  # -------------------------------------------
+  # DOCKER COMPOSE VERIFICATION
+  # -------------------------------------------
+  docker-compose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Verify docker-compose syntax
+        run: docker-compose config --quiet
+
+      - name: Build and test docker-compose (quick)
+        run: |
+          docker-compose up -d --build postgres redis
+          sleep 15
+          docker-compose exec -T postgres pg_isready -U postgres
+          docker-compose exec -T redis redis-cli ping
+          docker-compose down -v
+
+  # -------------------------------------------
+  # NOTIFY ON FAILURE
+  # -------------------------------------------
+  notify-failure:
+    needs: [backend, frontend-web, frontend-desktop, security, docker-compose]
+    if: failure()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send failure notification
+        run: |
+          echo "❌ CI Pipeline Failed"
+          echo "Check GitHub Actions for details: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

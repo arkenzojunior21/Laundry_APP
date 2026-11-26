@@ -1,0 +1,64 @@
+name: CD - Deploy API to Render
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy-api:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./backend/Laundry.Api
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+          cache: true
+
+      - name: Restore dependencies
+        run: dotnet restore ../../Laundry.sln
+
+      - name: Build API
+        run: dotnet build ../../Laundry.sln --no-restore --configuration Release
+
+      - name: Run tests
+        run: dotnet test ../../Laundry.sln --no-build --configuration Release
+
+      - name: Deploy to Render
+        uses: render-deploy-action@v1
+        with:
+          service-id: ${{ secrets.RENDER_SERVICE_ID }}
+          api-key: ${{ secrets.RENDER_API_KEY }}
+          wait-for-deploy: true
+
+      - name: Verify Deployment
+        run: |
+          sleep 15
+          curl -f https://${{ secrets.RENDER_SERVICE_NAME }}.onrender.com/api/health || echo "Health check failed - check Render logs"
+
+      - name: Run Database Migrations
+        run: |
+          # This runs in the deployed environment via Render's build command
+          # Or use Render's pre-deploy command for migrations
+          echo "Migrations run via Render pre-deploy command"
+
+  # -------------------------------------------
+  # NOTIFY ON SUCCESS
+  # -------------------------------------------
+  notify-success:
+    needs: deploy-api
+    if: success()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send success notification
+        run: |
+          echo "✅ API Deployed to Render"
+          echo "Service: https://${{ secrets.RENDER_SERVICE_NAME }}.onrender.com"
+          echo "Swagger: https://${{ secrets.RENDER_SERVICE_NAME }}.onrender.com/swagger"
