@@ -1,0 +1,392 @@
+using Laundry.Application.DTOs.Store;
+using Laundry.Application.DTOs.Pricing;
+using Laundry.Application.Interfaces;
+using Laundry.Domain.Entities;
+using Laundry.Domain.ValueObjects;
+using Mapster;
+
+namespace Laundry.Application.Services;
+
+public sealed class StoreService : IStoreService
+{
+    private readonly IStoreRepository _storeRepository;
+    private readonly IOutletRepository _outletRepository;
+    private readonly IServiceRepository _serviceRepository;
+    private readonly IPricingRuleRepository _pricingRepository;
+    private readonly IUnitOfWork _unitOfWork;
+
+    public StoreService(
+        IStoreRepository storeRepository,
+        IOutletRepository outletRepository,
+        IServiceRepository serviceRepository,
+        IPricingRuleRepository pricingRepository,
+        IUnitOfWork unitOfWork)
+    {
+        _storeRepository = storeRepository;
+        _outletRepository = outletRepository;
+        _serviceRepository = serviceRepository;
+        _pricingRepository = pricingRepository;
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task<StoreDto?> GetStoreBySlugAsync(string slug, CancellationToken ct = default)
+    {
+        var store = await _storeRepository.GetBySlugAsync(slug, ct);
+        return store?.Adapt<StoreDto>();
+    }
+
+    public async Task<StoreDetailDto?> GetStoreDetailAsync(string slug, CancellationToken ct = default)
+    {
+        var store = await _storeRepository.GetBySlugAsync(slug, ct);
+        if (store == null) return null;
+
+        var outlets = await _outletRepository.GetByStoreIdAsync(store.Id, ct);
+        var services = await _serviceRepository.GetByStoreIdAsync(store.Id, ct);
+        var pricing = await _pricingRepository.GetByStoreIdAsync(store.Id, ct);
+
+        var pricingTiers = new List<PricingTierDto>
+        {
+            new("REGULER", "Reguler", 24, 1),
+            new("1DAY", "1 Hari", 24, 2),
+            new("EXPRESS", "Express (3 jam)", 3, 3),
+            new("QUICK", "Quick (1 jam)", 1, 4)
+        };
+
+        return new StoreDetailDto(
+            store.Id, store.Name, store.Slug, store.Description, store.LogoUrl,
+            store.PrimaryColor, store.SecondaryColor, store.WhatsAppNumber, store.Email,
+            store.Address.Adapt<AddressDto>(), store.Latitude, store.Longitude,
+            store.OpeningTime, store.ClosingTime, store.IsActive,
+            outlets.Adapt<List<OutletDto>>(),
+            services.Adapt<List<ServiceDto>>(),
+            pricingTiers,
+            store.CreatedAt
+        );
+    }
+
+    public async Task<IReadOnlyList<StoreDto>> GetNearbyStoresAsync(double latitude, double longitude, double radiusKm = 50, CancellationToken ct = default)
+    {
+        var stores = await _storeRepository.GetNearbyAsync(latitude, longitude, radiusKm, ct);
+        return stores.Adapt<List<StoreDto>>();
+    }
+
+    public async Task<IReadOnlyList<StoreDto>> GetStoresByCityAsync(string city, CancellationToken ct = default)
+    {
+        var stores = await _storeRepository.GetByCityAsync(city, ct);
+        return stores.Adapt<List<StoreDto>>();
+    }
+
+    public async Task<IReadOnlyList<OutletDto>> GetOutletsByStoreAsync(Guid storeId, CancellationToken ct = default)
+    {
+        var outlets = await _outletRepository.GetByStoreIdAsync(storeId, ct);
+        return outlets.Adapt<List<OutletDto>>();
+    }
+
+    public async Task<OutletPricingMatrixDto> GetPricingMatrixAsync(Guid storeId, CancellationToken ct = default)
+    {
+        var outlets = await _outletRepository.GetByStoreIdAsync(storeId, ct);
+        var services = await _serviceRepository.GetByStoreIdAsync(storeId, ct);
+        var pricing = await _pricingRepository.GetByStoreIdAsync(storeId, ct);
+
+        var matrix = new List<OutletPricingMatrixDto>();
+
+        foreach (var outlet in outlets.Where(o => o.IsActive))
+        {
+            var servicePricings = new List<ServicePricingDto>();
+
+            foreach (var service in services.Where(s => s.IsActive))
+            {
+                var outletPricing = pricing
+                    .Where(p => p.OutletId == outlet.Id && p.ServiceId == service.Id && p.IsActive)
+                    .ToDictionary(
+                        p => p.SpeedTier,
+                        p => new TierPriceDto(p.SpeedTier, GetTierName(p.SpeedTier), GetEstimatedHours(p.SpeedTier), p.PricePerKg.Amount, p.PricePerPiece?.Amount)
+                    );
+
+                servicePricings.Add(new ServicePricingDto(
+                    service.Id, service.Name, service.IsKiloan, servicePricings
+                ));
+            }
+
+            matrix.Add(new OutletPricingMatrixDto(outlet.Id, outlet.Name, servicePricings));
+        }
+
+        // Return first outlet's matrix for now (will be enhanced)
+        return matrix.FirstOrDefault() ?? new OutletPricingMatrixDto(Guid.Empty, "", []);
+    }
+
+    public async Task<OutletDto?> GetOutletAsync(Guid outletId, CancellationToken ct = default)
+    {
+        var outlet = await _outletRepository.GetByIdAsync(outletId, ct);
+        return outlet?.Adapt<OutletDto>();
+    }
+
+    public async Task<OutletDto> CreateOutletAsync(Guid storeId, CreateOutletDto dto, CancellationToken ct = default)
+    {
+        var store = await _storeRepository.GetByIdAsync(storeId, ct);
+        if (store == null) throw new KeyNotFoundException("Store not found");
+
+        var outlet = new Outlet
+        {
+            StoreId = storeId,
+            Name = dto.Name,
+            Code = dto.Code,
+            Phone = dto.Phone,
+            Address = dto.Address.Adapt<Address>(),
+            Latitude = dto.Latitude,
+            Longitude = dto.Longitude,
+            OpeningTime = dto.OpeningTime,
+            ClosingTime = dto.ClosingTime,
+            IsActive = dto.IsActive,
+            SortOrder = dto.SortOrder
+        };
+
+        await _outletRepository.AddAsync(outlet, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+        return outlet.Adapt<OutletDto>();
+    }
+
+    public async Task<OutletDto> UpdateOutletAsync(Guid storeId, Guid outletId, UpdateOutletDto dto, CancellationToken ct = default)
+    {
+        var outlet = await _outletRepository.GetByIdAsync(outletId, ct);
+        if (outlet == null || outlet.StoreId != storeId)
+            throw new KeyNotFoundException("Outlet not found");
+
+        if (dto.Name != null) outlet.Name = dto.Name;
+        if (dto.Code != null) outlet.Code = dto.Code;
+        if (dto.Phone != null) outlet.Phone = dto.Phone;
+        if (dto.Address != null) outlet.Address = dto.Address.Adapt<Address>();
+        if (dto.Latitude.HasValue) outlet.Latitude = dto.Latitude.Value;
+        if (dto.Longitude.HasValue) outlet.Longitude = dto.Longitude.Value;
+        if (dto.OpeningTime.HasValue) outlet.OpeningTime = dto.OpeningTime.Value;
+        if (dto.ClosingTime.HasValue) outlet.ClosingTime = dto.ClosingTime.Value;
+        if (dto.IsActive.HasValue) outlet.IsActive = dto.IsActive.Value;
+        if (dto.SortOrder.HasValue) outlet.SortOrder = dto.SortOrder.Value;
+
+        _outletRepository.Update(outlet);
+        await _unitOfWork.SaveChangesAsync(ct);
+        return outlet.Adapt<OutletDto>();
+    }
+
+    public async Task<bool> DeleteOutletAsync(Guid storeId, Guid outletId, CancellationToken ct = default)
+    {
+        var outlet = await _outletRepository.GetByIdAsync(outletId, ct);
+        if (outlet == null || outlet.StoreId != storeId)
+            return false;
+
+        outlet.IsActive = false;
+        _outletRepository.Update(outlet);
+        await _unitOfWork.SaveChangesAsync(ct);
+        return true;
+    }
+
+    public async Task<ServiceDto> CreateServiceAsync(Guid storeId, CreateServiceDto dto, CancellationToken ct = default)
+    {
+        var store = await _storeRepository.GetByIdAsync(storeId, ct);
+        if (store == null) throw new KeyNotFoundException("Store not found");
+
+        var service = new Service
+        {
+            StoreId = storeId,
+            Name = dto.Name,
+            Code = dto.Code,
+            Description = dto.Description,
+            IsKiloan = dto.IsKiloan,
+            IsActive = dto.IsActive,
+            SortOrder = dto.SortOrder,
+            Metadata = dto.Metadata?.Adapt<ServiceMetadata>()
+        };
+
+        await _serviceRepository.AddAsync(service, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+        return service.Adapt<ServiceDto>();
+    }
+
+    public async Task<ServiceDto> UpdateServiceAsync(Guid storeId, Guid serviceId, UpdateServiceDto dto, CancellationToken ct = default)
+    {
+        var service = await _serviceRepository.GetByIdAsync(serviceId, ct);
+        if (service == null || service.StoreId != storeId)
+            throw new KeyNotFoundException("Service not found");
+
+        if (dto.Name != null) service.Name = dto.Name;
+        if (dto.Code != null) service.Code = dto.Code;
+        if (dto.Description != null) service.Description = dto.Description;
+        if (dto.IsKiloan.HasValue) service.IsKiloan = dto.IsKiloan.Value;
+        if (dto.IsActive.HasValue) service.IsActive = dto.IsActive.Value;
+        if (dto.SortOrder.HasValue) service.SortOrder = dto.SortOrder.Value;
+        if (dto.Metadata != null) service.Metadata = dto.Metadata.Adapt<ServiceMetadata>();
+
+        _serviceRepository.Update(service);
+        await _unitOfWork.SaveChangesAsync(ct);
+        return service.Adapt<ServiceDto>();
+    }
+
+    public async Task<bool> DeleteServiceAsync(Guid storeId, Guid serviceId, CancellationToken ct = default)
+    {
+        var service = await _serviceRepository.GetByIdAsync(serviceId, ct);
+        if (service == null || service.StoreId != storeId)
+            return false;
+
+        service.IsActive = false;
+        _serviceRepository.Update(service);
+        await _unitOfWork.SaveChangesAsync(ct);
+        return true;
+    }
+
+    public async Task<PricingRuleDto> CreatePricingRuleAsync(Guid storeId, CreatePricingRuleDto dto, CancellationToken ct = default)
+    {
+        var outlet = await _outletRepository.GetByIdAsync(dto.OutletId, ct);
+        if (outlet == null || outlet.StoreId != storeId)
+            throw new KeyNotFoundException("Outlet not found");
+
+        var service = await _serviceRepository.GetByIdAsync(dto.ServiceId, ct);
+        if (service == null || service.StoreId != storeId)
+            throw new KeyNotFoundException("Service not found");
+
+        var pricing = new PricingRule
+        {
+            OutletId = dto.OutletId,
+            ServiceId = dto.ServiceId,
+            SpeedTier = dto.SpeedTier,
+            PricePerKg = new Money(dto.PricePerKg, dto.Currency),
+            PricePerPiece = dto.PricePerPiece.HasValue ? new Money(dto.PricePerPiece.Value, dto.Currency) : null,
+            IsActive = dto.IsActive,
+            EffectiveFrom = dto.EffectiveFrom,
+            EffectiveTo = dto.EffectiveTo
+        };
+
+        await _pricingRepository.AddAsync(pricing, ct);
+        await _unitOfWork.SaveChangesAsync(ct);
+        return pricing.Adapt<PricingRuleDto>();
+    }
+
+    public async Task<PricingRuleDto> UpdatePricingRuleAsync(Guid storeId, Guid pricingId, UpdatePricingRuleDto dto, CancellationToken ct = default)
+    {
+        var pricing = await _pricingRepository.GetByIdAsync(pricingId, ct);
+        if (pricing == null)
+            throw new KeyNotFoundException("Pricing rule not found");
+
+        var outlet = await _outletRepository.GetByIdAsync(pricing.OutletId, ct);
+        if (outlet == null || outlet.StoreId != storeId)
+            throw new KeyNotFoundException("Pricing rule not found for this store");
+
+        if (dto.PricePerKg.HasValue) pricing.PricePerKg = new Money(dto.PricePerKg.Value, pricing.PricePerKg.Currency);
+        if (dto.PricePerPiece.HasValue) pricing.PricePerPiece = new Money(dto.PricePerPiece.Value, pricing.PricePerKg.Currency);
+        if (dto.Currency != null) 
+        {
+            pricing.PricePerKg = new Money(pricing.PricePerKg.Amount, dto.Currency);
+            if (pricing.PricePerPiece != null)
+                pricing.PricePerPiece = new Money(pricing.PricePerPiece.Amount, dto.Currency);
+        }
+        if (dto.IsActive.HasValue) pricing.IsActive = dto.IsActive.Value;
+        if (dto.EffectiveFrom.HasValue) pricing.EffectiveFrom = dto.EffectiveFrom.Value;
+        if (dto.EffectiveTo.HasValue) pricing.EffectiveTo = dto.EffectiveTo.Value;
+
+        _pricingRepository.Update(pricing);
+        await _unitOfWork.SaveChangesAsync(ct);
+        return pricing.Adapt<PricingRuleDto>();
+    }
+
+    public async Task<bool> DeletePricingRuleAsync(Guid storeId, Guid pricingId, CancellationToken ct = default)
+    {
+        var pricing = await _pricingRepository.GetByIdAsync(pricingId, ct);
+        if (pricing == null)
+            return false;
+
+        var outlet = await _outletRepository.GetByIdAsync(pricing.OutletId, ct);
+        if (outlet == null || outlet.StoreId != storeId)
+            return false;
+
+        pricing.IsActive = false;
+        _pricingRepository.Update(pricing);
+        await _unitOfWork.SaveChangesAsync(ct);
+        return true;
+    }
+
+    public async Task<bool> BulkUpdatePricingAsync(Guid storeId, BulkPricingUpdateDto dto, CancellationToken ct = default)
+    {
+        var outlet = await _outletRepository.GetByIdAsync(dto.OutletId, ct);
+        if (outlet == null || outlet.StoreId != storeId)
+            throw new KeyNotFoundException("Outlet not found");
+
+        foreach (var rule in dto.PricingRules)
+        {
+            var existing = await _pricingRepository.GetByOutletServiceAndTierAsync(dto.OutletId, rule.ServiceId, rule.SpeedTier, ct);
+            if (existing != null)
+            {
+                existing.PricePerKg = new Money(rule.PricePerKg, rule.Currency);
+                existing.PricePerPiece = rule.PricePerPiece.HasValue ? new Money(rule.PricePerPiece.Value, rule.Currency) : null;
+                existing.IsActive = rule.IsActive;
+                existing.EffectiveFrom = rule.EffectiveFrom;
+                existing.EffectiveTo = rule.EffectiveTo;
+                _pricingRepository.Update(existing);
+            }
+            else
+            {
+                var service = await _serviceRepository.GetByIdAsync(rule.ServiceId, ct);
+                if (service != null && service.StoreId == storeId)
+                {
+                    var newPricing = new PricingRule
+                    {
+                        OutletId = rule.OutletId,
+                        ServiceId = rule.ServiceId,
+                        SpeedTier = rule.SpeedTier,
+                        PricePerKg = new Money(rule.PricePerKg, rule.Currency),
+                        PricePerPiece = rule.PricePerPiece.HasValue ? new Money(rule.PricePerPiece.Value, rule.Currency) : null,
+                        IsActive = rule.IsActive,
+                        EffectiveFrom = rule.EffectiveFrom,
+                        EffectiveTo = rule.EffectiveTo
+                    };
+                    await _pricingRepository.AddAsync(newPricing, ct);
+                }
+            }
+        }
+
+        await _unitOfWork.SaveChangesAsync(ct);
+        return true;
+    }
+
+    private static string GetTierName(string tier) => tier.ToUpper() switch
+    {
+        "REGULER" => "Reguler",
+        "1DAY" => "1 Hari",
+        "EXPRESS" => "Express (3 jam)",
+        "QUICK" => "Quick (1 jam)",
+        _ => tier
+    };
+
+    private static int GetEstimatedHours(string tier) => tier.ToUpper() switch
+    {
+        "REGULER" => 24,
+        "1DAY" => 24,
+        "EXPRESS" => 3,
+        "QUICK" => 1,
+        _ => 24
+    };
+
+    public async Task<IReadOnlyList<StoreDto>> GetAllStoresAsync(CancellationToken ct = default)
+    {
+        var stores = await _storeRepository.GetAllAsync(ct);
+        return stores.Adapt<List<StoreDto>>();
+    }
+
+    public async Task<StoreDetailDto?> GetStoreByUserAsync(Guid userId, CancellationToken ct = default)
+    {
+        var store = await _storeRepository.GetByUserIdAsync(userId, ct);
+        if (store == null) return null;
+        
+        return await GetStoreDetailAsync(store.Slug, ct);
+    }
+
+    public async Task<ServiceDto?> GetServiceAsync(Guid serviceId, CancellationToken ct = default)
+    {
+        var service = await _serviceRepository.GetByIdAsync(serviceId, ct);
+        return service?.Adapt<ServiceDto>();
+    }
+
+    public async Task<PricingRuleDto?> GetPricingRuleAsync(Guid pricingRuleId, CancellationToken ct = default)
+    {
+        var pricing = await _pricingRepository.GetByIdAsync(pricingRuleId, ct);
+        return pricing?.Adapt<PricingRuleDto>();
+    }
+}

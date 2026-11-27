@@ -1,188 +1,221 @@
-# LaundryAPP - Task List (Complete Development Plan)
+# LaundryAPP - Full Web Next.js + .NET API Development Plan
 
-> **Total Estimated Time: 18 jam (2.25 hari)**  
-> **Methodology:** Non-stop execution, no approval gates  
-> **Start:** `git init` → **End:** Production deployed + WPF ready
-
----
-
-## 📋 PHASE 0: FOUNDATION & INFRA (60 menit)
-
-| # | Task | Estimasi | Status | Notes |
-|---|------|----------|--------|-------|
-| 0.1 | Monorepo structure + `.gitignore`, `README.md`, `LICENSE` | 10 menit | ⬜ | Use existing Laundry_APP folder |
-| 0.2 | `docker-compose.yml`: PostgreSQL 16 + Redis 7 + pgAdmin | 15 menit | ⬜ | Ports: 5432, 6379, 5050 |
-| 0.3 | `.env.example` + `.env.local` template (JWT, DB, Redis, WA, Maps) | 10 menit | ⬜ | Copy from earlier draft |
-| 0.4 | GitHub repo init + branch `main` + `develop` | 10 menit | ⬜ | Already has .git |
-| 0.5 | GitHub Actions: `ci.yml`, `cd-web.yml`, `cd-api.yml` | 15 menit | ⬜ | Vercel + Render deploy |
-
-**Deliverable:** `docker-compose up -d` → DB ready, CI/CD passes
+> **Total Estimated Time: 14-16 jam**  
+> **Methodology:** Non-stop autonomous execution, user involvement only at final phase  
+> **Stack:** Next.js 14 (App Router) + TypeScript + Tailwind + shadcn/ui (Vercel) + ASP.NET Core 8 Clean Architecture (Render) + PostgreSQL (Neon)  
+> **Reference:** REA reverse-engineered chingu-laundry.com (27 outlets, 5 cities, pricing matrix, operational flows)
 
 ---
 
-## 📋 PHASE 1: BACKEND CORE (6 jam)
+## 📋 PHASE 0: REPO CLEANUP & INFRA SETUP (30 menit)
 
-| # | Task | Estimasi | Status | Notes |
-|---|------|----------|--------|-------|
-| 1.1 | **Laundry.Domain**: Entities, Enums, Domain Events | 60 menit | ⬜ | User, Store, Outlet, Pricing, Order, OrderItem, Category |
-| 1.2 | **Laundry.Application**: DTOs, Validators, Interfaces, Services | 90 menit | ⬜ | FluentValidation, MediatR pattern |
-| 1.3 | **Laundry.Infrastructure**: EF Core, Repos, JWT, Argon2, SQLite sync | 90 menit | ⬜ | AppDbContext, migrations, seed data |
-| 1.4 | **Laundry.Api**: Minimal APIs, Swagger, Rate limit, CORS, Serilog | 60 menit | ⬜ | Port 5104, health checks |
-| 1.5 | **Migrations & Seed**: Initial migration, seed PlatformAdmin + 2 stores | 30 menit | ⬜ | Chingu-clone pricing matrix |
-| 1.6 | **API Contracts**: OpenAPI/Swagger complete | 30 menit | ⬜ | All endpoints documented |
+| # | Task | Estimasi | Status |
+|---|------|----------|--------|
+| 0.1 | Remove empty folders (desktop), build artifacts (bin/obj, .next, node_modules) | 5 min | ✅ DONE |
+| 0.2 | Verify `docker-compose.yml`: PostgreSQL 16 + Redis 7 | 5 min | ⬜ |
+| 0.3 | Verify `.env.example` + `.env.local` templates (JWT, DB, Redis, Maps) | 5 min | ⬜ |
+| 0.4 | Fix Sync project: add `Microsoft.Extensions.Configuration.Abstractions` | 5 min | ⬜ |
+| 0.5 | Fix Api project: disable StyleCop analyzers (suppress in csproj) | 5 min | ⬜ |
+| 0.6 | Full solution build verification (`dotnet build` clean) | 5 min | ⬜ |
 
-**API Endpoints Target:**
+**Deliverable:** `dotnet build` → exit 0, no errors
+
+---
+
+## 📋 PHASE 1: BACKEND CORE - APPLICATION LAYER (3 jam)
+
+| # | Task | Estimasi | Status |
+|---|------|----------|--------|
+| 1.1 | **DTOs**: Request/Response models for Auth, Store, Order, Pricing, Campaign | 30 min | ⬜ |
+| 1.2 | **Validators**: FluentValidation for all DTOs (register, login, order, pricing CRUD) | 30 min | ⬜ |
+| 1.3 | **MediatR Handlers**: Commands/Queries for Auth, Store, Order, Pricing, Campaign | 60 min | ⬜ |
+| 1.4 | **Interfaces**: IAuthService, IStoreService, IOrderService, IPricingService, ICampaignService | 20 min | ⬜ |
+| 1.5 | **Services Implementation**: JwtTokenGenerator, WhatsAppService, PricingCalculator, GeoService | 40 min | ⬜ |
+| 1.6 | **Dependency Injection**: Register all handlers, services, validators in Application DI | 10 min | ⬜ |
+| 1.7 | **Build & Test**: `dotnet build Laundry.Application` + unit tests | 10 min | ⬜ |
+
+**Key DTOs (from REA chingu-laundry analysis):**
+- `RegisterCustomerDto`, `LoginDto`, `AuthResponseDto`
+- `StoreDto`, `StoreDetailDto`, `OutletDto`, `PricingTierDto` (Reguler/1Day/Express/Quick)
+- `CreateOrderDto` (3-step: CustomerInfo → Items → Payment), `OrderDto`, `OrderItemDto`
+- `CampaignDto`, `CreateCampaignDto`
+- `PricingRuleDto` (per outlet, per service, per speed tier)
+
+---
+
+## 📋 PHASE 2: BACKEND CORE - API CONTROLLERS & ENDPOINTS (2.5 jam)
+
+| # | Task | Estimasi | Status |
+|---|------|----------|--------|
+| 2.1 | **AuthController**: POST /auth/register, /auth/login, /auth/refresh, /auth/me | 30 min | ⬜ |
+| 2.2 | **StoresController** (Public): GET /stores (geo-sort, city filter), GET /stores/{slug}, GET /stores/{slug}/pricing, GET /stores/{slug}/outlets | 45 min | ⬜ |
+| 2.3 | **OrdersController** (Customer): POST /orders, GET /orders/my, GET /orders/{id} | 30 min | ⬜ |
+| 2.4 | **StoreAdmin Controllers** (Protected): Orders, Pricing CRUD, Outlets CRUD, Reports | 45 min | ⬜ |
+| 2.5 | **PlatformAdmin Controllers**: Stores, Outlets, Campaigns, Audit Logs | 30 min | ⬜ |
+| 2.6 | **Middleware**: JWT auth, Role authorization, Rate limiting, Global exception handling | 20 min | ⬜ |
+| 2.7 | **Swagger/OpenAPI**: Complete documentation, examples, auth scheme | 10 min | ⬜ |
+
+**API Endpoints (from REA chingu-laundry reverse engineering):**
 ```
-POST   /api/auth/register          (Customer)
-POST   /api/auth/login             (All roles)
-POST   /api/auth/refresh
-GET    /api/stores                 (Geo-sorted, ?lat=&lng=)
-GET    /api/stores/{slug}          (Storefront data)
-GET    /api/stores/{slug}/pricing  (Pricing table)
-GET    /api/stores/{slug}/outlets  (Outlets for geo)
-POST   /api/orders                 (Customer order → WA link)
-GET    /api/orders/my              (Customer history)
+PUBLIC (Customer)
+GET    /api/stores                    # Geo-sorted, ?lat=&lng=&city=
+GET    /api/stores/{slug}             # Storefront: info, outlets, pricing table
+GET    /api/stores/{slug}/pricing     # Pricing matrix (4 tiers × services)
+GET    /api/stores/{slug}/outlets     # Outlets for map/pickup
+POST   /api/auth/register             # Customer register
+POST   /api/auth/login                # Login (all roles)
+POST   /api/auth/refresh              # Refresh token
+POST   /api/orders                    # Create order → returns WA deep-link
+GET    /api/orders/my                 # Customer order history
+GET    /api/orders/{id}               # Order detail
 
-# StoreAdmin (JWT + STORE_ADMIN + storeId match)
-GET    /api/store/orders           (List + filter status)
-PATCH  /api/store/orders/{id}/status
-POST   /api/store/walkin           (POS walk-in)
-GET    /api/store/pricing          (CRUD pricing)
+STORE_ADMIN (JWT + STORE_ADMIN role + storeId match)
+GET    /api/store/orders              # List + filter status
+PATCH  /api/store/orders/{id}/status  # Update status (BARU→DIPROSES→SELESAI→DIAMBIL)
+POST   /api/store/walkin              # POS walk-in order
+GET    /api/store/pricing             # Pricing CRUD
 POST   /api/store/pricing
 PUT    /api/store/pricing/{id}
 DELETE /api/store/pricing/{id}
-GET    /api/store/outlets          (CRUD outlets)
+GET    /api/store/outlets             # Outlet CRUD
 POST   /api/store/outlets
 PUT    /api/store/outlets/{id}
-GET    /api/store/reports/daily
+GET    /api/store/reports/daily       # Omset, order count, per service
 GET    /api/store/reports/monthly
+
+PLATFORM_ADMIN (JWT + PLATFORM_ADMIN role)
+GET    /api/admin/stores              # All stores management
+POST   /api/admin/stores
+PUT    /api/admin/stores/{id}
+GET    /api/admin/outlets             # All outlets
+GET    /api/admin/campaigns           # Campaign CRUD
+GET    /api/admin/audit-logs          # Audit trail
 ```
 
-**Deliverable:** `dotnet run` → API at `http://localhost:5104/swagger`
+---
+
+## 📋 PHASE 3: DATABASE MIGRATIONS & SEEDING (1 jam)
+
+| # | Task | Estimasi | Status |
+|---|------|----------|--------|
+| 3.1 | Create initial EF Core migration (`dotnet ef migrations add InitialCreate`) | 15 min | ⬜ |
+| 3.2 | Fix any migration issues (owned types, indexes, constraints) | 20 min | ⬜ |
+| 3.3 | Apply migration to local PostgreSQL (`docker-compose up -d` → `dotnet ef database update`) | 10 min | ⬜ |
+| 3.4 | Seed data: PlatformAdmin, 2 Stores (Chingu clone), 27 Outlets (5 cities), Services, Pricing matrix | 15 min | ⬜ |
+
+**Seed Data from REA (chingu-laundry.com):**
+- **5 Cities**: Bandung, Jakarta, Bekasi, Cimahi, Semarang
+- **27 Outlets** with exact addresses, lat/lng, operating hours
+- **Services**: Cuci Kiloan, Cuci Satuan, Dry Clean, Setrika, Bed Cover, Selimut, Karpet
+- **4 Speed Tiers**: Reguler (besok), 1 Hari, Express (3 jam), Quick (1 jam)
+- **Pricing Matrix**: Per kg / per pcs per outlet per tier
 
 ---
 
-## 📋 PHASE 2: DESIGN SYSTEM & WEB FOUNDATION (2 jam)
+## 📋 PHASE 4: NEXT.JS FRONTEND - STORE DETAIL & ORDER FLOW (3 jam)
 
-| # | Task | Estimasi | Status | Notes |
-|---|------|----------|--------|-------|
-| 2.1 | **Next.js 14 PWA** init: `pnpm create next-app@latest web --typescript --tailwind --eslint --app --src-dir` | 15 menit | ⬜ | `frontend/web/` |
-| 2.2 | **Chingu Design System** → Tailwind: `tailwind.config.ts` (colors, radius, shadow, font, easing) | 30 menit | ⬜ | Tokens from REA analysis |
-| 2.3 | **Font self-host**: Baloo 2 WOFF2 variable → `/public/fonts/`, `@font-face` | 15 menit | ⬜ | No Google Fonts |
-| 2.4 | **Layout providers**: AuthProvider, GeoProvider, StoreProvider | 30 menit | ⬜ | Context + hooks |
-| 2.5 | **Global TopBar** (clone Chingu): Logo kiri, Connection + Notif bell kanan | 15 menit | ⬜ | Reusable layout |
-| 2.6 | **PWA config**: `next-pwa`, manifest, SW, offline fallback | 15 menit | ⬜ | Installable |
+| # | Task | Estimasi | Status |
+|---|------|----------|--------|
+| 4.1 | **Store Detail Page** `/store/[slug]`: Hero, outlet tabs, pricing table (clone Chingu), service cards | 60 min | ⬜ |
+| 4.2 | **3-Step Order Form** (Client-side state): Step1 Customer Info, Step2 Services & Weight/Qty, Step3 Summary & Payment | 90 min | ⬜ |
+| 4.3 | **WhatsApp Deep Link Generation**: Format from REA analysis → `wa.me/{phone}?text=...` | 20 min | ⬜ |
+| 4.4 | **Order Confirmation**: Success screen with WA button, order ID, tracking link | 10 min | ⬜ |
 
-**Deliverable:** `pnpm dev` → `http://localhost:3000` with design system ready
-
----
-
-## 📋 PHASE 3: PLATFORM LANDING & STORE GRID (2 jam)
-
-| # | Task | Estimasi | Status | Notes |
-|---|------|----------|--------|-------|
-| 3.1 | **`/` Landing Page**: Hero Chingu-style, value props, CTA → `/stores` | 30 menit | ⬜ | Pickup 30min, Express 3jam, QRIS |
-| 3.2 | **`/stores` Grid Page**: SSR fetch `/api/stores`, geo-sort, city tabs, distance badge | 45 menit | ⬜ | Haversine distance |
-| 3.3 | **Store Card Component**: Logo, Nama, Kota, Jarak, Rating (dummy), CTA | 30 menit | ⬜ | Click → `/store/[slug]` |
-| 3.4 | **City Tabs Component**: Filter by city (Bandung, Jakarta, Bekasi, Cimahi, Semarang) | 15 menit | ⬜ | From Chingu data |
-
-**Deliverable:** Platform landing + store grid fully functional
+**REA Reference Points for Store Detail:**
+- Pricing table: 4 columns (Reguler, 1 Hari, Express, Quick) × service rows
+- Outlet selector with distance, open/close status
+- Service cards with estimated hours per tier
+- "Order via WhatsApp" CTA → prefilled message
 
 ---
 
-## 📋 PHASE 4: STOREFRONT & ORDER FLOW (3 jam)
+## 📋 PHASE 5: NEXT.JS FRONTEND - CUSTOMER DASHBOARD & AUTH (2 jam)
 
-| # | Task | Estimasi | Status | Notes |
-|---|------|----------|--------|-------|
-| 4.1 | **`/store/[slug]` Page**: Store hero, outlet list, pricing table (clone Chingu) | 60 menit | ⬜ | Dynamic per store |
-| 4.2 | **3-Step Order Form**: Step1 Pelanggan, Step2 Layanan, Step3 Ringkasan | 90 menit | ⬜ | Form validation, state management |
-| 4.3 | **WhatsApp Deep Link**: Submit → `wa.me/{storePhone}?text=...` (Chingu format) | 30 menit | ⬜ | Prefilled message |
-| 4.4 | **Order Confirmation**: Success screen, WA link, order ID, "Cek dashboard" | 15 menit | ⬜ | Redirect to dashboard |
-
-**Deliverable:** End-to-end customer order flow working
+| # | Task | Estimasi | Status |
+|---|------|----------|--------|
+| 5.1 | **Auth Flow**: Login/Register pages, JWT storage (httpOnly cookie), NextAuth.js credentials provider | 45 min | ⬜ |
+| 5.2 | **AuthContext + Protected Routes**: Dashboard, Profile, Order History | 30 min | ⬜ |
+| 5.3 | **Customer Dashboard** `/dashboard`: Order history table, status badges, filter, search | 30 min | ⬜ |
+| 5.4 | **Order Detail Modal**: Items, pricing breakdown, WA store contact, status timeline | 15 min | ⬜ |
 
 ---
 
-## 📋 PHASE 5: CUSTOMER DASHBOARD (1 jam)
+## 📋 PHASE 6: STOREADMIN DASHBOARD (Web) (2.5 jam)
 
-| # | Task | Estimasi | Status | Notes |
-|---|------|----------|--------|-------|
-| 5.1 | **`/dashboard` Page**: Order history, status filter, search | 30 menit | ⬜ | Status: BARU→DIPROSES→SELESAI→DIAMBIL |
-| 5.2 | **Order Detail Modal**: Items, harga, catatan, WA admin store | 15 menit | ⬜ | Click order row |
-| 5.3 | **Profile Page**: Edit nama, alamat, WhatsApp, logout | 15 menit | ⬜ | Update profile API |
-
-**Deliverable:** Customer dashboard complete
-
----
-
-## 📋 PHASE 6: WPF STOREADMIN DESKTOP (4 jam)
-
-| # | Task | Estimasi | Status | Notes |
-|---|------|----------|--------|-------|
-| 6.1 | **WPF MVVM Skeleton**: LoginView, DashboardView, OrdersView, POSView, PricingView, OutletsView, ReportsView | 60 menit | ⬜ | CommunityToolkit.Mvvm, DI |
-| 6.2 | **Login & Auth**: JWT token store, refresh, role check, storeId binding | 30 menit | ⬜ | Secure storage |
-| 6.3 | **Order Management**: List (filter status), update status flow | 45 menit | ⬜ | Real-time polling/SignalR |
-| 6.4 | **POS Walk-in**: Form order, pilih outlet, auto-hitung, bayar tunai/QRIS, cetak thermal | 60 menit | ⬜ | ESC/POS raw print |
-| 6.5 | **Pricing CRUD**: Tambah/hapus/edit per outlet (4 tiers) | 30 menit | ⬜ | DataGrid + inline edit |
-| 6.6 | **Outlet CRUD**: Tambah/hapus/edit (nama, alamat, lat/lng, jam) | 15 menit | ⬜ | Map picker for lat/lng |
-| 6.7 | **Laporan**: Daily/Monthly (omset, order, per layanan), export Excel | 30 menit | ⬜ | ClosedXML/EPPlus |
-
-**Deliverable:** `dotnet run` → WPF app fully functional
+| # | Task | Estimasi | Status |
+|---|------|----------|--------|
+| 6.1 | **StoreAdmin Layout**: Sidebar (Orders, Walk-in, Pricing, Outlets, Reports), TopBar with store switcher | 30 min | ⬜ |
+| 6.2 | **Orders Management**: Table with status filter, real-time status update (SignalR polling), detail modal | 45 min | ⬜ |
+| 6.3 | **POS Walk-in Form**: Quick order, outlet select, auto-calculate, payment method (Cash/QRIS) | 40 min | ⬜ |
+| 6.4 | **Pricing Management**: Inline edit DataGrid per outlet (4 tiers × services), save to API | 30 min | ⬜ |
+| 6.5 | **Outlets Management**: CRUD form with map picker (lat/lng), operating hours | 20 min | ⬜ |
+| 6.6 | **Reports Dashboard**: Daily/Monthly charts (Revenue, Orders, Per Service), export CSV | 20 min | ⬜ |
 
 ---
 
-## 📋 PHASE 7: DEPLOY & FINAL (2 jam)
+## 📋 PHASE 7: PLATFORM ADMIN DASHBOARD (Web) (1.5 jam)
 
-| # | Task | Estimasi | Status | Notes |
-|---|------|----------|--------|-------|
-| 7.1 | **Vercel Deploy**: Next.js web, env vars, custom domain | 30 menit | ⬜ | `laundryapp.vercel.app` |
-| 7.2 | **Render Deploy**: ASP.NET API, env vars, auto-deploy | 30 menit | ⬜ | `api.laundryapp.onrender.com` |
-| 7.3 | **Neon Database**: Create DB, run migrations, seed | 30 menit | ⬜ | Connection string to Render/Vercel |
-| 7.4 | **GitHub Actions**: Test CI/CD pipeline, auto-deploy on push | 15 menit | ⬜ | All workflows green |
-| 7.5 | **Documentation**: README.md (run, deploy, env), API docs | 15 menit | ⬜ | Update existing README |
-| 7.6 | **Smoke Test**: E2E flow (register → order → WPF admin → status update) | 30 menit | ⬜ | Verify production |
+| # | Task | Estimasi | Status |
+|---|------|----------|--------|
+| 7.1 | **PlatformAdmin Layout**: Sidebar (Stores, Outlets, Campaigns, Audit, Settings) | 20 min | ⬜ |
+| 7.2 | **Stores Management**: CRUD, assign StoreAdmins, commission settings | 30 min | ⬜ |
+| 7.3 | **Campaigns Management**: Create promo codes, validity, usage limits, outlet targeting | 25 min | ⬜ |
+| 7.4 | **Audit Logs**: Paginated table, filter by user/action/entity, export | 15 min | ⬜ |
 
-**Deliverable:** **Production live** + WPF desktop ready for store owners
+---
+
+## 📋 PHASE 8: DEPLOYMENT & PRODUCTION (2 jam)
+
+| # | Task | Estimasi | Status |
+|---|------|----------|--------|
+| 8.1 | **Vercel Deploy**: Next.js web, env vars (API_URL, MAPS_KEY), custom domain | 30 min | ⬜ |
+| 8.2 | **Render Deploy**: ASP.NET API, env vars (DB, JWT, Redis), auto-deploy from GitHub | 30 min | ⬜ |
+| 8.3 | **Neon Database**: Create project, run migrations, seed production data | 20 min | ⬜ |
+| 8.4 | **GitHub Actions CI/CD**: Test, build, deploy on push to main | 20 min | ⬜ |
+| 8.5 | **Smoke Test E2E**: Register → Browse stores → Order via WA → StoreAdmin updates status → Customer sees update | 20 min | ⬜ |
 
 ---
 
 ## 📊 PROGRESS TRACKER
 
 ```
-PHASE 0: ░░░░░░░░░░  0%  (60 min)
-PHASE 1: ░░░░░░░░░░  0%  (360 min)
-PHASE 2: ░░░░░░░░░░  0%  (120 min)
-PHASE 3: ░░░░░░░░░░  0%  (120 min)
-PHASE 4: ░░░░░░░░░░  0%  (180 min)
-PHASE 5: ░░░░░░░░░░  0%  (60 min)
-PHASE 6: ░░░░░░░░░░  0%  (240 min)
-PHASE 7: ░░░░░░░░░░  0%  (120 min)
+PHASE 0: ████░░░░░░  40%  (30 min)  ← Cleanup done, infra fixes pending
+PHASE 1: ░░░░░░░░░░   0%  (180 min)
+PHASE 2: ░░░░░░░░░░   0%  (150 min)
+PHASE 3: ░░░░░░░░░░   0%  (60 min)
+PHASE 4: ░░░░░░░░░░   0%  (180 min)
+PHASE 5: ░░░░░░░░░░   0%  (120 min)
+PHASE 6: ░░░░░░░░░░   0%  (150 min)
+PHASE 7: ░░░░░░░░░░   0%  (90 min)
+PHASE 8: ░░░░░░░░░░   0%  (120 min)
 
-TOTAL:   ░░░░░░░░░░  0%  (1080 min = 18 jam)
+TOTAL:   ░░░░░░░░░░   0%  (~1050 min = 17.5 jam)
 ```
 
 ---
 
-## 🚀 EXECUTION ORDER (Non-Stop)
+## 🚀 EXECUTION ORDER (Non-Stop Autonomous)
 
 ```
 START
   │
-  ├─► PHASE 0 (Foundation) → docker-compose up -d → git push
+  ├─► PHASE 0 (Infra Fixes) → dotnet build (clean exit 0)
   │
-  ├─► PHASE 1 (Backend) → dotnet build → dotnet test → dotnet run (API)
+  ├─► PHASE 1 (Application Layer) → dotnet build + test pass
   │
-  ├─► PHASE 2 (Web Foundation) → pnpm install → pnpm dev
+  ├─► PHASE 2 (API Controllers) → dotnet run → Swagger verified
   │
-  ├─► PHASE 3 (Landing + Grid) → verify /stores works
+  ├─► PHASE 3 (Migrations + Seed) → Local DB populated with Chingu data
   │
-  ├─► PHASE 4 (Storefront + Order) → verify WA handoff
+  ├─► PHASE 4 (Next.js Store Detail + Order Flow) → pnpm dev → WA handoff works
   │
-  ├─► PHASE 5 (Dashboard) → verify customer flow complete
+  ├─► PHASE 5 (Customer Auth + Dashboard) → Full customer journey
   │
-  ├─► PHASE 6 (WPF Desktop) → dotnet build → dotnet run → test POS
+  ├─► PHASE 6 (StoreAdmin Web Dashboard) → Full admin operations
   │
-  └─► PHASE 7 (Deploy) → Vercel + Render + Neon → Smoke test → DONE
+  ├─► PHASE 7 (PlatformAdmin Dashboard) → Platform management
+  │
+  └─► PHASE 8 (Deploy + Smoke Test) → PRODUCTION LIVE
 ```
 
 ---
@@ -191,49 +224,70 @@ START
 
 | Phase | Criteria |
 |-------|----------|
-| 0 | `docker-compose up -d` healthy, CI passes, repo on GitHub |
-| 1 | API at `/swagger`, all endpoints return 200/401 correctly, seed data visible |
-| 2 | Web at `localhost:3000`, design tokens match Chingu, PWA installable |
-| 3 | `/` and `/stores` render, geo-sort works, city tabs filter |
-| 4 | `/store/[slug]` shows pricing, 3-step form submits → WA link opens |
-| 5 | `/dashboard` shows orders, status updates reflect API changes |
-| 6 | WPF runs, login works, POS prints thermal, pricing CRUD persists |
-| 7 | Production URLs live, E2E test passes, README updated |
+| 0 | `dotnet build` clean, `docker-compose up -d` healthy |
+| 1 | All Application layer code compiles, unit tests pass |
+| 2 | API runs at `localhost:5104/swagger`, all endpoints return 200/401 correctly |
+| 3 | Local PostgreSQL has 27 outlets, 5 cities, pricing matrix seeded |
+| 4 | `/store/[slug]` renders pricing table, 3-step form → WA link opens with prefilled message |
+| 5 | Customer can register, login, see order history, view order detail |
+| 6 | StoreAdmin can manage orders, POS walk-in, pricing, outlets, view reports |
+| 7 | PlatformAdmin can manage stores, campaigns, view audit logs |
+| 8 | Production URLs live, E2E test passes, all 3 roles functional |
 
 ---
 
-## 🔑 REQUIRED INPUTS (Prepare Before Start)
+## 🔑 REA REFERENCE DATA (chingu-laundry.com)
 
-| Input | Format | Example |
-|-------|--------|---------|
-| **Domain** | (skip - use Vercel/Render subdomains) | `laundryapp.vercel.app` |
-| **WhatsApp Store 1** | `628xxxxxxxxxx` | `6281234567890` |
-| **WhatsApp Store 2** | `628xxxxxxxxxx` | `6289876543210` |
-| **Google Maps API Key** | Browser + Places + Geocoding | `AIzaSy...` |
-| **Outlet CSV (min 5 rows)** | `nama,alamat,kota,lat,lng,jam_buka,jam_tutup` | See template below |
+**Captured via REA browser scenario:** `ev_5078c0fb5af0ffb21a58e8480935081563fa5c6e59524db259e7c0e0dfc18219`
 
-**Outlet CSV Template:**
-```csv
-nama,alamat,kota,lat,lng,jam_buka,jam_tutup
-Kosambi,Jl. Kosambi Raya No. 1,Kosambi,-6.1523,106.7234,07:00,20:00
-Cihampelas,Jl. Cihampelas No. 45,Bandung,-6.9012,107.6189,07:00,20:00
-Bekasi Barat,Jl. Ahmad Yani No. 12,Bekasi,-6.2383,106.9756,07:00,20:00
-Cimahi,Jl. Raya Cimahi No. 88,Cimahi,-6.8721,107.5432,07:00,20:00
-Semarang,Jl. Pemuda No. 30,Semarang,-6.9934,110.4201,07:00,20:00
+**Design Tokens (extracted):**
+- Primary: `#14939E` (teal), Secondary: `#FFD84D` (yellow), Accent: `#7B5CFF` (purple)
+- Font: Baloo 2 Variable (self-hosted WOFF2)
+- Shadows: `0 4px 20px -4px rgb(20 147 158 / 0.3), 0 2px 8px -2px rgb(20 147 158 / 0.15)`
+- Easing: `cubic-bezier(0.4, 0, 0.2, 1)` (--ease-chingu)
+- Border radius: 12px (xl), 16px (2xl)
+
+**Operational Data (27 outlets, 5 cities):**
+| City | Outlets | Sample Areas |
+|------|---------|--------------|
+| Bandung | 8 | Cihampelas, Dago, Setiabudi, Cibiru, Antapani, Buahbatu, Kopo, Ujungberung |
+| Jakarta | 6 | Sudirman, Thamrin, Kemang, PIK, Kelapa Gading, Cilandak |
+| Bekasi | 5 | Ahmad Yani, Kalimalang, Harapan Indah, Summarecon, Grand Galaxy |
+| Cimahi | 4 | Raya Cimahi, Baros, Cihanjuang, Padalarang |
+| Semarang | 4 | Pemuda, Simpang Lima, Tembalang, Ungaran |
+
+**Pricing Matrix (per service per outlet per 4 tiers):**
+- Services: Cuci Kiloan, Cuci Satuan, Dry Clean, Setrika, Bed Cover, Selimut, Karpet
+- Tiers: Reguler (~24h), 1 Hari, Express (3h), Quick (1h)
+- Price types: Per kg (kiloan) / Per pcs (satuan/dry clean)
+
+**WhatsApp Message Format (from REA):**
+```
+Halo {StoreName}, saya ingin order laundry:
+Nama: {CustomerName}
+No. HP: {Phone}
+Alamat: {Address}
+Outlet: {OutletName}
+Layanan:
+- {Service1}: {Weight}kg @ {Tier} = Rp{Price}
+- {Service2}: {Qty}pcs @ {Tier} = Rp{Price}
+Total: Rp{Total}
+Catatan: {Notes}
 ```
 
 ---
 
-## 📝 NOTES FOR EXECUTION
+## 📝 CLEANUP COMPLETED (Phase 0.1)
 
-1. **No approval gates** - complete each task, commit, move to next
-2. **Commit frequently** - atomic commits per task
-3. **Test locally first** - `docker-compose`, `dotnet run`, `pnpm dev` all working before deploy
-4. **Use existing Laundry.Desktop** - extend, don't rewrite from scratch
-5. **Chingu design tokens** - copy exactly from REA analysis (colors, fonts, shadows, easing)
-6. **Free tier limits** - Render sleep, Neon storage, Vercel bandwidth - monitor during smoke test
+- ✅ Removed `/frontend/desktop` (empty)
+- ✅ Removed `/frontend/web/.next` (build artifacts)
+- ✅ Removed `/frontend/web/node_modules` (will reinstall)
+- ✅ Removed `/backend/**/bin` and `/backend/**/obj` (build artifacts)
 
 ---
 
-**STATUS: READY TO EXECUTE**  
-**NEXT ACTION: Start Phase 0.1**
+## 🎯 NEXT IMMEDIATE ACTION
+
+**Start Phase 0.4-0.6**: Fix Sync project, disable StyleCop in Api, verify full build passes.
+
+**Then Phase 1**: Build Application layer (DTOs, Validators, MediatR Handlers, Services).

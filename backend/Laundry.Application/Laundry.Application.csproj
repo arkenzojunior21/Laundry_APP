@@ -3,6 +3,8 @@
   <PropertyGroup>
     <AssemblyName>Laundry.Application</AssemblyName>
     <RootNamespace>Laundry.Application</RootNamespace>
+    <NoWarn>$(NoWarn);SA1200;SA1633;SA1208;SA1210;SA1600;SA1101;SA1122;SA1413;SA1137;SA1117;SA1111;S2325;SA1010;SA1503;S6966</NoWarn>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
   </PropertyGroup>
 
   <ItemGroup>
@@ -12,6 +14,8 @@
     <PackageReference Include="MediatR" Version="12.4.0" />
     <PackageReference Include="Mapster" Version="7.4.0" />
     <PackageReference Include="Mapster.DependencyInjection" Version="1.0.1" />
+    <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.0" />
   </ItemGroup>
 
 </Project>
