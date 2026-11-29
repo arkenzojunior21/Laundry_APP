@@ -4,7 +4,8 @@
 > **Type:** Tugas Besar (Final Project) - School Project  
 > **Timeline:** 18 jam development (2.25 hari)  
 > **Team:** Solo Developer  
-> **Target:** 1-10 stores, free hosting tier
+> **Target:** 1-10 stores, free hosting tier  
+> **Architecture:** **FULLWEB** - Next.js 14+ TypeScript PWA (Customer) + ASP.NET Core 8 API (Backend) — No WPF Desktop
 
 ---
 
