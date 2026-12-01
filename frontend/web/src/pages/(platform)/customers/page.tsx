@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useStore } from '@/store'
 import api from '@/services/api'
 import { Layout } from '@/components/layout/Layout'
+import { TopBar } from '@/components/layout/TopBar'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -34,7 +35,9 @@ const CustomerPage = () => {
     phone: z.string().min(8, 'No telepon wajib diisi'),
   })
 
-  const { register, handleSubmit, formState: { errors }, reset } = useForm
+  const { register, handleSubmit, formState: { errors }, reset } = useForm({
+    resolver: zodResolver(createCustomerSchema),
+  })
   const onSubmit = async (data: z.infer<typeof createCustomerSchema>) => {
     setLoading(true)
     try {

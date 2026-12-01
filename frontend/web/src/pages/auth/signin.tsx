@@ -15,7 +15,9 @@ type LoginForm = z.infer<typeof loginSchema>
 export const SignInPage = () => {
   const [loading, setLoading] = useState(false)
   const router = useRouter()
-  const { register, handleSubmit, formState: { errors } } = useForm<LoginForm>
+  const { register, handleSubmit, formState: { errors } } = useForm<LoginForm>({
+    resolver: zodResolver(loginSchema),
+  })
   const onSubmit = async (data: LoginForm) => {
     setLoading(true)
     try {
@@ -33,7 +35,7 @@ export const SignInPage = () => {
     <div className="min-h-screen bg-bg flex items-center justify-center p-4">
       <div className="bg-card rounded-2xl p-8 w-full max-w-md shadow-xl max-w-xs">
         <h2 className="text-2xl font-bold text-tl text-center mb-6">Masuk ke Akun</h2>
-        
+
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           {/* Email */}
           <div>
@@ -76,3 +78,5 @@ export const SignInPage = () => {
     </div>
   )
 }
+
+export default SignInPage

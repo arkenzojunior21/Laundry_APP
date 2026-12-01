@@ -3,7 +3,7 @@ import { TopBar } from './TopBar'
 
 interface LayoutProps {
   children: React.ReactNode
-  userRole: 'PlatformAdmin' | 'StoreAdmin' | 'Customer'
+  userRole: 'PlatformAdmin' | 'StoreAdmin' | 'Customer' | 'Courier'
 }
 
 export const Layout = ({ children, userRole }: LayoutProps) => {

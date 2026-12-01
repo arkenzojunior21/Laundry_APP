@@ -9,10 +9,6 @@ export interface AddressDto {
 export interface MoneyDto {
   amount: number;
   currency: string;
-  // Static helper for zero
-  static get Zero(): MoneyDto {
-    return { amount: 0, currency: 'IDR' };
-  }
 }
 
 export interface PricingRuleDto {
@@ -42,7 +38,7 @@ export interface BulkPricingUpdateDto {
   rules: BulkPricingItemDto[];
 }
 
-export interface TimeRangeDto {
+export interface StoreHours {
   open: string; // TimeOnly as string "HH:mm"
   close: string; // TimeOnly as string "HH:mm"
 }
@@ -56,7 +52,7 @@ export interface StoreDto {
   iconUrl?: string;
   displayOrder: number;
   isActive: boolean;
-  timeRange: TimeRangeDto;
+  timeRange: any;
   currency: string;
   createdAt: Date;
   updatedAt: Date | null;
@@ -75,7 +71,7 @@ export interface CreateStoreDto {
   description?: string;
   iconUrl?: string;
   displayOrder: number;
-  timeRange: TimeRangeDto;
+  timeRange: any;
   currency?: string;
 }
 
@@ -85,7 +81,7 @@ export interface UpdateStoreDto {
   description?: string;
   iconUrl?: string;
   displayOrder?: number;
-  timeRange?: TimeRangeDto;
+  timeRange?: any;
   isActive?: boolean;
 }
 
@@ -95,7 +91,7 @@ export interface OutletDto {
   slug: string;
   storeId: Guid;
   address?: AddressDto;
-  timeRange: TimeRangeDto;
+  timeRange: any;
   deliveryRadiusKm: number;
   deliveryFeePerKm: number;
   minimumOrderForFreeDelivery: number;
@@ -110,8 +106,8 @@ export interface CreateOutletDto {
   name: string;
   slug: string;
   storeId: Guid;
-  address?: CreateAddressDto;
-  timeRange: TimeRangeDto;
+  address?: any;
+  timeRange: any;
   deliveryRadiusKm: number;
   deliveryFeePerKm: number;
   minimumOrderForFreeDelivery: number;
@@ -122,8 +118,8 @@ export interface CreateOutletDto {
 export interface UpdateOutletDto {
   name?: string;
   slug?: string;
-  address?: UpdateAddressDto;
-  timeRange?: TimeRangeDto;
+  address?: any;
+  timeRange?: any;
   deliveryRadiusKm?: number;
   deliveryFeePerKm?: number;
   minimumOrderForFreeDelivery?: number;

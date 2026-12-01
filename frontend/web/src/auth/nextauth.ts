@@ -1,7 +1,6 @@
 import NextAuth from 'next-auth'
 import GoogleProvider from 'next-auth/providers/google'
 import CredentialsProvider from 'next-auth/providers/credentials'
-import { jwtCallback } from './jwt'
 
 export const authOptions = {
   providers: [
@@ -38,7 +37,7 @@ export const authOptions = {
   ],
   secret: process.env.NEXTAUTH_SECRET,
   session: {
-    strategy: 'jwt',
+    strategy: 'jwt' as const,
   },
   pages: {
     signIn: '/auth/signin',
@@ -46,30 +45,30 @@ export const authOptions = {
     error: '/auth/error',
   },
   callbacks: {
-    async jwt({ token, user }) {
-      if (user) {
-        token.id = user.id
-        token.email = user.email
-        token.name = user.name
-        token.role = user.role
-        token.token = user.token
-      }
-      return token
+      async jwt({ token, user }: { token: any; user: any }) {
+        if (user) {
+          token.id = user.id
+          token.email = user.email
+          token.name = user.name
+          token.role = user.role
+          token.token = user.token
+        }
+        return token
+      },
+      async session({ session, token }: { session: any; token: any }) {
+        if (token) {
+          session.user.id = token.id as string
+          session.user.email = token.email as string
+          session.user.name = token.name as string
+          session.user.role = token.role as string
+          session.user.token = token.token as string
+        }
+        return session
+      },
     },
-    async session({ session, token }) {
-      if (token) {
-        session.user.id = token.id as string
-        session.user.email = token.email as string
-        session.user.name = token.name as string
-        session.user.role = token.role as string
-        session.user.token = token.token as string
-      }
-      return session
-    },
-  },
 }
 
-// Custom JWT callback to handle token refresh
-export const { handler: GET, handler: POST } = NextAuth(authOptions)
+// NextAuth handler
+const handler = NextAuth(authOptions)
 
-export const jwtCallbackHandler = jwtCallback
+export { handler as GET, handler as POST }

@@ -33,7 +33,7 @@ const StoreForm = ({ mode: modeMode = 'create', initialData }: { mode: 'create' 
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmiting },
+    formState: { errors, isSubmitting },
     reset
   } = useForm<{
     name: string
@@ -49,6 +49,19 @@ const StoreForm = ({ mode: modeMode = 'create', initialData }: { mode: 'create' 
     pricePerPiece?: number
   }>({
     resolver: yupResolver(schema),
+    defaultValues: {
+      name: initialData?.name || '',
+      slug: initialData?.slug || '',
+      description: initialData?.description || '',
+      phone: initialData?.phone || '',
+      email: initialData?.email || '',
+      isActive: initialData?.isActive !== false,
+      operatingHours: initialData?.operatingHours || '',
+      latitude: initialData?.latitude,
+      longitude: initialData?.longitude,
+      pricePerKg: initialData?.pricePerKg,
+      pricePerPiece: initialData?.pricePerPiece,
+    },
   })
 
   const onSubmit = async (data: any) => {
@@ -119,7 +132,7 @@ const StoreForm = ({ mode: modeMode = 'create', initialData }: { mode: 'create' 
           <div>
             <label className="label">Deskripsi</label>
             <input
-              {...register('description', { defaultValue: initialData?.description })}
+              {...register('description')}
               className="input"
               placeholder="Deskripsi toko..."
             />
@@ -129,7 +142,7 @@ const StoreForm = ({ mode: modeMode = 'create', initialData }: { mode: 'create' 
             <div>
               <label className="label">No. Telepon</label>
               <input
-                {...register('phone', { defaultValue: initialData?.phone })}
+                {...register('phone')}
                 className="input"
                 placeholder="081234567890"
               />
@@ -137,7 +150,7 @@ const StoreForm = ({ mode: modeMode = 'create', initialData }: { mode: 'create' 
             <div>
               <label className="label">Email</label>
               <input
-                {...register('email', { defaultValue: initialData?.email })}
+                {...register('email')}
                 className="input"
                 placeholder="contact@laundry.com"
               />
@@ -150,7 +163,6 @@ const StoreForm = ({ mode: modeMode = 'create', initialData }: { mode: 'create' 
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="radio"
-                  name="isActive"
                   {...register('isActive', { value: true })}
                   checked={initialData?.isActive !== false}
                   className="rounded border-primary"
@@ -160,7 +172,6 @@ const StoreForm = ({ mode: modeMode = 'create', initialData }: { mode: 'create' 
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="radio"
-                  name="isActive"
                   {...register('isActive', { value: false })}
                   checked={initialData?.isActive === false}
                   className="rounded border-danger"
@@ -173,7 +184,7 @@ const StoreForm = ({ mode: modeMode = 'create', initialData }: { mode: 'create' 
           <div>
             <label className="label">Jam Operasional</label>
             <input
-              {...register('operatingHours', { defaultValue: initialData?.operatingHours })}
+              {...register('operatingHours')}
               className="input"
               placeholder="Mis: 08:00 - 22:00"
             />
@@ -183,7 +194,7 @@ const StoreForm = ({ mode: modeMode = 'create', initialData }: { mode: 'create' 
             <div>
               <label className="label">Harga per kg</label>
               <input
-                {...register('pricePerKg', { defaultValue: initialData?.pricePerKg?.toString() })}
+                {...register('pricePerKg')}
                 type="number"
                 className="input"
                 placeholder="0"
@@ -192,7 +203,7 @@ const StoreForm = ({ mode: modeMode = 'create', initialData }: { mode: 'create' 
             <div>
               <label className="label">Harga per pcs</label>
               <input
-                {...register('pricePerPiece', { defaultValue: initialData?.pricePerPiece?.toString() })}
+                {...register('pricePerPiece')}
                 type="number"
                 className="input"
                 placeholder="0"

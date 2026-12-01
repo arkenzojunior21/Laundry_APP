@@ -1,0 +1,268 @@
+// LaundryAPP Database Schema - REA Model from chingu-laundry.com
+// 27 outlets, 5 cities (Bandung, Jakarta, Bekasi, Cimahi, Semarang)
+// 7 services, 4 pricing tiers per service per outlet
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Enums as String for PostgreSQL/SQLite compatibility
+// UserRole: PLATFORM_ADMIN | STORE_ADMIN | CUSTOMER | COURIER
+// OrderStatus: BARU | DIPROSES | SELESAI | DIAMBIL | BATAL
+// PaymentMethod: CASH | QRIS | TRANSFER
+// PaymentStatus: PENDING | PAID | FAILED | REFUNDED
+// DiscountType: PERCENTAGE | FIXED
+// ServiceUnit: KG | PCS | LITER
+
+model User {
+  id                String    @id @default(cuid())
+  email             String    @unique
+  passwordHash      String
+  fullName          String
+  phone             String?
+  role              String    @default("CUSTOMER") // PLATFORM_ADMIN, STORE_ADMIN, CUSTOMER, COURIER
+  storeId           String?
+  store             Store?    @relation("UserStore", fields: [storeId], references: [id], onDelete: SetNull)
+  refreshToken      String?
+  refreshTokenExpiry DateTime?
+  avatarUrl         String?
+  address           String?
+  lat               Float?
+  lng               Float?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  orders            Order[]   @relation("CustomerOrders")
+  assignedOrders    Order[]   @relation("CourierOrders")
+  statusHistories   OrderStatusHistory[]
+  campaignUsages    CampaignUsage[]
+
+  @@index([storeId])
+  @@index([role])
+}
+
+model Store {
+  id              String    @id @default(cuid())
+  slug            String    @unique
+  name            String
+  logoUrl         String?
+  phone           String
+  address         String
+  city            String
+  lat             Float
+  lng             Float
+  openTime        String    // HH:mm format
+  closeTime       String    // HH:mm format
+  isActive        Boolean   @default(true)
+  commissionRate  Float     @default(0)
+  settings        Json      @default("{}")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  admins          User[]    @relation("UserStore")
+  outlets         Outlet[]
+  services        Service[]
+  pricings        PricingRule[]
+  campaigns       Campaign[]
+  orders          Order[]
+
+  @@index([city])
+  @@index([isActive])
+}
+
+model Outlet {
+  id           String    @id @default(cuid())
+  storeId      String
+  store        Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  code         String
+  name         String
+  address      String
+  lat          Float
+  lng          Float
+  isMain       Boolean   @default(false)
+  isActive     Boolean   @default(true)
+  openTime     String    // HH:mm format
+  closeTime    String    // HH:mm format
+  whatsappNumber String?
+  email        String?
+  settings     Json      @default("{}")
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  pricings     PricingRule[]
+  orders       Order[]
+
+  @@unique([storeId, code])
+  @@index([storeId])
+  @@index([isActive])
+}
+
+model Service {
+  id          String    @id @default(cuid())
+  storeId     String
+  store       Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name        String    // Cuci Kiloan, Cuci Satuan, Dry Clean, Setrika, Bed Cover, Selimut, Karpet
+  category    String
+  unit        String    // KG, PCS, LITER
+  isPerPiece  Boolean   @default(false)
+  outletIds   String    @default("[]") // JSON array of outlet IDs
+  metadata    Json      @default("{}") // estimatedHours: {reguler, oneDay, express, quick}, careInstructions
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  pricings    PricingRule[]
+
+  @@index([storeId])
+}
+
+model PricingRule {
+  id              String    @id @default(cuid())
+  storeId         String
+  store           Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  outletId        String
+  outlet          Outlet    @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  serviceId       String
+  service         Service   @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  effectiveFrom   DateTime  @default(now())
+  effectiveTo     DateTime?
+  pricePerKg      Float?
+  pricePerPiece   Float?
+  minQty          Int       @default(1)
+  metadata        Json      @default("{}")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([outletId, serviceId, effectiveFrom])
+  @@index([storeId])
+  @@index([outletId])
+  @@index([serviceId])
+}
+
+model Order {
+  id              String    @id @default(cuid())
+  orderNumber     String    @unique
+  storeId         String
+  store           Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  customerId      String
+  customer        User      @relation("CustomerOrders", fields: [customerId], references: [id], onDelete: Cascade)
+  outletId        String
+  outlet          Outlet    @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  courierId       String?
+  courier         User?     @relation("CourierOrders", fields: [courierId], references: [id], onDelete: SetNull)
+  status          String    @default("BARU") // BARU, DIPROSES, SELESAI, DIAMBIL, BATAL
+  pricingTier     String    @default("REGULER") // REGULER, ONE_DAY, EXPRESS, QUICK
+  subtotal        Float     @default(0)
+  deliveryFee     Float     @default(0)
+  discountAmount  Float     @default(0)
+  total           Float
+  itemsJson       String    // JSON string of order items
+  notes           String?
+  whatsappLink    String?
+  estimatedReadyAt DateTime?
+  completedAt     DateTime?
+  cancelledAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  payments        Payment[]
+  statusHistory   OrderStatusHistory[]
+  campaignUsages  CampaignUsage[]
+  items           OrderItem[]
+
+  @@index([storeId])
+  @@index([customerId])
+  @@index([outletId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id          String    @id @default(cuid())
+  orderId     String
+  order       Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  serviceId   String
+  serviceName String
+  category    String
+  unit        String
+  qty         Int
+  weightKg    Float?
+  unitPrice   Float
+  lineTotal   Float
+  pricingTier String
+  metadata    Json      @default("{}")
+
+  @@index([orderId])
+}
+
+model OrderStatusHistory {
+  id            String    @id @default(cuid())
+  orderId       String
+  order         Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  fromStatus    String
+  toStatus      String
+  changedBy     String
+  changedByUser User      @relation(fields: [changedBy], references: [id])
+  notes         String?
+  createdAt     DateTime  @default(now())
+
+  @@index([orderId])
+}
+
+model Payment {
+  id            String    @id @default(cuid())
+  orderId       String
+  order         Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  method        String    // CASH, QRIS, TRANSFER
+  status        String    @default("PENDING") // PENDING, PAID, FAILED, REFUNDED
+  amount        Float
+  transactionId String?
+  providerRef   String?
+  paidAt        DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([orderId])
+  @@index([status])
+}
+
+model Campaign {
+  id                    String    @id @default(cuid())
+  storeId               String
+  store                 Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  code                  String
+  name                  String
+  discountType          String    // PERCENTAGE, FIXED
+  discountValue         Float
+  minOrderAmount        Float?
+  maxDiscountAmount     Float?
+  validFrom             DateTime
+  validUntil            DateTime
+  usageLimit            Int       @default(1)
+  usedCount             Int       @default(0)
+  isActive              Boolean   @default(true)
+  applicableOutletIds   String    @default("[]") // JSON array of outlet IDs
+  applicableServiceIds  String    @default("[]") // JSON array of service IDs
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  usages                CampaignUsage[]
+
+  @@unique([storeId, code])
+  @@index([storeId])
+  @@index([isActive])
+}
+
+model CampaignUsage {
+  id            String    @id @default(cuid())
+  campaignId    String
+  campaign      Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  orderId       String
+  order         Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  discountApplied Float
+  createdAt     DateTime  @default(now())
+
+  @@index([campaignId])
+  @@index([orderId])
+  @@index([userId])
+}

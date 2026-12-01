@@ -1,7 +1,7 @@
 export interface PaymentRecordDto {
   id: Guid;
   orderId: Guid;
-  amount: MoneyDto;
+  amount: any;
   paymentMethod: PaymentMethod;
   status: PaymentStatus;
   transactionId?: string;

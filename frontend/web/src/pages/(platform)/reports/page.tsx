@@ -5,7 +5,8 @@ import { Layout } from '@/components/layout/Layout'
 import { TopBar } from '@/components/layout/TopBar'
 
 // Simple chart components using SVG (will replace with LiveCharts2 later)
-const LineChart = ({ data, color = '#00BFA6' }: { data: { label: string; value: number }[]; color?: string }) => {
+const LineChart = ({ data, color = '#00BFA6' }: { data?: { label: string; value: number }[]; color?: string }) => {
+  if (!data || data.length === 0) return null
   const width = 600
   const height = 200
   const padding = 40
@@ -104,11 +105,13 @@ const ReportsPage = () => {
     const fetchReports = async () => {
       setLoading(true)
       try {
-        const data = await api.reports.get({
-          dateFrom: dateRange.from,
-          dateTo: dateRange.to
-        })
-        setReports(data)
+        const [revenue, orders, services, customers] = await Promise.all([
+          api.reports.revenue(dateRange.from, dateRange.to),
+          api.reports.orders(dateRange.from, dateRange.to),
+          api.reports.services(dateRange.from, dateRange.to),
+          api.reports.customers(dateRange.from, dateRange.to),
+        ])
+        setReports({ revenue, orders, services, customers })
       } catch (err) {
         console.error('Gagal fetch laporan:', err)
         // Mock data for demo

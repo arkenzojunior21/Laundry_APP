@@ -3,7 +3,7 @@ import Link from 'next/link'
 interface SidebarItem {
   label: string
   href: string
-  icon: React.ComponentType<{ className?: string }>
+  icon: React.ReactNode
   badge?: number
   role?: 'PlatformAdmin' | 'StoreAdmin' | 'Customer'
 }
@@ -41,7 +41,7 @@ const sidebarItems: Record<string, SidebarItem> = {
   },
 }
 
-export const Sidebar = ({ role }: { role: 'PlatformAdmin' | 'StoreAdmin' | 'Customer' }) => {
+export const Sidebar = ({ role }: { role: 'PlatformAdmin' | 'StoreAdmin' | 'Customer' | 'Courier' }) => {
   const menuItems = Object.entries(sidebarItems)
     .filter(([key, item]) => item.role === role || item.role === undefined)
     .map(([key, item]) => item)

@@ -28,7 +28,7 @@ const CustomerForm = ({ mode: modeMode = 'create', initialData }: { mode: 'creat
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmiting },
+    formState: { errors, isSubmitting },
     reset
   } = useForm<{
     name: string
@@ -39,6 +39,14 @@ const CustomerForm = ({ mode: modeMode = 'create', initialData }: { mode: 'creat
     isActive?: boolean
   }>({
     resolver: yupResolver(schema),
+    defaultValues: {
+      name: initialData?.name || '',
+      email: initialData?.email || '',
+      phone: initialData?.phone || '',
+      address: initialData?.address || '',
+      points: initialData?.points || 0,
+      isActive: initialData?.isActive !== false,
+    },
   })
 
   const onSubmit = async (data: any) => {
@@ -109,7 +117,7 @@ const CustomerForm = ({ mode: modeMode = 'create', initialData }: { mode: 'creat
           <div>
             <label className="label">No. Telepon</label>
             <input
-              {...register('phone', { defaultValue: initialData?.phone })}
+              {...register('phone')}
               className="input"
               placeholder="081234567890"
             />
@@ -118,7 +126,7 @@ const CustomerForm = ({ mode: modeMode = 'create', initialData }: { mode: 'creat
           <div>
             <label className="label">Alamat</label>
             <input
-              {...register('address', { defaultValue: initialData?.address })}
+              {...register('address')}
               className="input"
               placeholder="Jl. Contoh No. 123"
             />
@@ -127,7 +135,7 @@ const CustomerForm = ({ mode: modeMode = 'create', initialData }: { mode: 'creat
           <div>
             <label className="label">Titik Loyalitas</label>
             <input
-              {...register('points', { defaultValue: initialData?.points?.toString() || '0' })}
+              {...register('points')}
               type="number"
               className="input"
               placeholder="0"
@@ -141,7 +149,6 @@ const CustomerForm = ({ mode: modeMode = 'create', initialData }: { mode: 'creat
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="radio"
-                  name="isActive"
                   {...register('isActive', { value: true })}
                   checked={initialData?.isActive !== false}
                   className="rounded border-primary"
@@ -151,7 +158,6 @@ const CustomerForm = ({ mode: modeMode = 'create', initialData }: { mode: 'creat
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="radio"
-                  name="isActive"
                   {...register('isActive', { value: false })}
                   checked={initialData?.isActive === false}
                   className="rounded border-danger"

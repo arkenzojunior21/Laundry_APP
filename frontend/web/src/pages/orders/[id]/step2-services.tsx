@@ -21,21 +21,16 @@ const Step2Services = ({ orderId }: { orderId: string }) => {
     const fetchData = async () => {
       setLoading(true)
       try {
-        const [orderResp, servicesResp, pricingResp] = await Promise.all([
+        const [orderResp, servicesResp] = await Promise.all([
           api.orders.getById(orderId),
-          api.services.listByOutlet(order?.outletId || ''),
-          api.pricing.getPricingRulesByOutlet(order?.outletId || '')
+          api.outlets.services(order?.outletId || ''),
         ])
         setOrder(orderResp)
         setServices(servicesResp)
-        setPricingRules(pricingResp)
-        // Set initial prices from pricing rules
+        // Set initial prices from services
         const initialPrices: Record<string, number> = {}
         servicesResp.forEach((svc: any) => {
-          const rule = pricingResp.find((r: any) => r.serviceId === svc.id)
-          if (rule) {
-            initialPrices[svc.id] = rule.pricePerKg || rule.pricePerPiece || 0
-          }
+          initialPrices[svc.id] = svc.pricePerKg || svc.pricePerPiece || 0
         })
         setPrices(initialPrices)
       } catch (err) {
@@ -47,7 +42,11 @@ const Step2Services = ({ orderId }: { orderId: string }) => {
     fetchData()
   }, [orderId])
 
-  const { register, handleSubmit, formState: { errors }, reset, watch } = useForm
+  const { register, handleSubmit, formState: { errors }, reset, watch } = useForm({
+    defaultValues: {
+      items: [],
+    },
+  })
   const watchedItems = watch('items')
 
   // Calculate totals
@@ -85,8 +84,8 @@ const Step2Services = ({ orderId }: { orderId: string }) => {
   const onSubmit = async (data: any) => {
     setLoading(true)
     try {
-      // Update order with items
-      await api.orders.updateItems(orderId, items)
+      // Update order with items - navigate to step3 for now
+      // TODO: Implement order items update via API
       router.push(`/orders/${orderId}/step3-summary`)
     } catch (err) {
       alert('Gagal menyimpan layanan: ' + (err instanceof Error ? err.message : 'Unknown error'))

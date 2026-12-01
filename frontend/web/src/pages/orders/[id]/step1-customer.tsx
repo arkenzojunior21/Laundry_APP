@@ -19,13 +19,10 @@ const Step1Customer = ({ orderId }: { orderId: string }) => {
     const fetchData = async () => {
       setLoading(true)
       try {
-        const [outletsResp, servicesResp] = await Promise.all([
-          api.stores.list(),
-          api.services.listByOutlet('') // will be filtered by selected outlet
-        ])
+        const outletsResp = await api.stores.list()
         setOutlets(outletsResp)
-        // For now, set default services
-        setServices([]) // services akan di-filter berdasarkan outlet
+        // For now, set default services - will be filtered by selected outlet
+        setServices([])
       } catch (err) {
         console.error('Gagal fetch data:', err)
       } finally {
@@ -35,7 +32,19 @@ const Step1Customer = ({ orderId }: { orderId: string }) => {
     fetchData()
   }, [orderId])
 
-  const { register, handleSubmit, formState: { errors }, reset } = useForm
+  const { register, handleSubmit, formState: { errors }, reset } = useForm({
+    defaultValues: {
+      customerId: '',
+      outletId: '',
+      serviceIds: [],
+      pickupTimeWindow: '',
+      deliveryTimeWindow: '',
+      customerNotes: '',
+      deliveryAddress: '',
+      pickupAddress: '',
+      paymentMethod: 'CASH',
+    },
+  })
   const onSubmit = async (data: any) => {
     setLoading(true)
     try {
@@ -144,7 +153,7 @@ const Step1Customer = ({ orderId }: { orderId: string }) => {
               <div>
                 <label className="label">Alamat Pengantaran</label>
                 <textarea
-                  {...register('deliveryAddress', { only: ['street', 'city', 'province', 'postalCode', 'country'] })}
+                  {...register('deliveryAddress')}
                   className="input"
                   rows={3}
                   placeholder="Jl. Contoh No. 123, Kota Jakarta"
@@ -153,7 +162,7 @@ const Step1Customer = ({ orderId }: { orderId: string }) => {
               <div>
                 <label className="label">Alamat Penjemputan</label>
                 <textarea
-                  {...register('pickupAddress', { only: ['street', 'city', 'province', 'postalCode', 'country'] })}
+                  {...register('pickupAddress')}
                   className="input"
                   rows={3}
                   placeholder="Jl. Contoh No. 123, Kota Jakarta"

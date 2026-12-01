@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-export const TopBar = ({ userRole }: { userRole: 'PlatformAdmin' | 'StoreAdmin' | 'Customer' }) => {
+export const TopBar = ({ userRole }: { userRole: 'PlatformAdmin' | 'StoreAdmin' | 'Customer' | 'Courier' }) => {
   const [notifCount, setNotifCount] = useState(0)
 
   const toggleNotif = () => setNotifCount(prev => prev === 0 ? 1 : 0)

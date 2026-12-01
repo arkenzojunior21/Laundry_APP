@@ -44,7 +44,7 @@ const Step3Summary = ({ orderId }: { orderId: string }) => {
   const handleApplyCampaign = async () => {
     if (!selectedCampaign) return
     try {
-      const response = await api.campaigns.applyCampaign(orderId, selectedCampaign)
+      const response = await api.campaigns.apply(orderId, selectedCampaign)
       if (response.discountAmount) {
         setDiscount(response.discountAmount)
       }
@@ -56,13 +56,13 @@ const Step3Summary = ({ orderId }: { orderId: string }) => {
   const handleConfirmOrder = async () => {
     setConfirmLoading(true)
     try {
-      const response = await api.orders.confirmOrder(orderId, {
-        campaignId: selectedCampaign,
-        discountAmount: discount,
-        paymentMethod: order.paymentMethod
+      const response = await api.orders.confirm(orderId!, {
+        campaignId: selectedCampaign as string,
+        discountAmount: discount as number,
+        paymentMethod: order!.paymentMethod as string
       })
       // Generate WhatsApp message
-      const waMessage = await api.whatsapp.generateOrderConfirmation(orderId)
+      const waMessage = await api.whatsapp.generateOrderConfirmation(orderId!)
       // Navigate to confirmation page with WhatsApp link
       router.push(`/orders/${orderId}/confirmed?waMessage=${encodeURIComponent(waMessage)}`)
     } catch (err) {

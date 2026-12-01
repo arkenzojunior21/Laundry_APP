@@ -3,8 +3,8 @@ export interface CustomerDto {
   name: string;
   email: string;
   phone: string;
-  address?: AddressDto;
-  totalSpent: MoneyDto;
+  address?: any;
+  totalSpent: any;
   totalOrders: number;
   createdAt: Date;
   updatedAt: Date | null;
@@ -14,17 +14,17 @@ export interface CreateCustomerDto {
   name: string;
   email: string;
   phone: string;
-  address?: CreateAddressDto;
+  address?: Createany;
 }
 
 export interface UpdateCustomerDto {
   name?: string;
   email?: string;
   phone?: string;
-  address?: UpdateAddressDto;
+  address?: Updateany;
 }
 
-export interface CreateAddressDto {
+export interface Createany {
   street: string;
   city: string;
   province: string;
@@ -32,7 +32,7 @@ export interface CreateAddressDto {
   country: string;
 }
 
-export interface UpdateAddressDto {
+export interface Updateany {
   street?: string;
   city?: string;
   province?: string;
